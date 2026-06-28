@@ -1,0 +1,41 @@
+{
+  "summary": "Validated 4 new SentinelAI features end-to-end. Backend: 36/36 pytest pass (25 regression + 11 new). Frontend: SSE streaming, live WebSocket feed + simulate, Connectors connect/test/disconnect, and Doc Intel (upload + AI Summary) all verified visually with real network calls against the public REACT_APP_BACKEND_URL.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard activity-stream-status", "issues": ["Live indicator text is correct, but the green dot color check via computed style was inconclusive (could be using a gradient/svg). Visually it renders fine but consider exposing a `data-status=\"live\"` attribute on the indicator wrapper for easier assertion."]},
+      {"screen": "Document Intelligence", "issues": ["Action button is labeled 'AI Summary' rather than 'Summarize'. Tests/README referencing 'Summarize' should be updated for consistency."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/pytest.ini",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/pytest/new_features_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Rename 'AI Summary' button label to 'Summarize' OR update spec to use 'AI Summary' so docs/tests align.",
+    "(Optional) Add `data-status` attribute on `activity-stream-status` for deterministic live-state assertions in CI."
+  ],
+  "critical_code_review_comments": [
+    "server.py grew with SSE/WS/connectors and is now ~820 lines — strong candidate for split into routers (auth, incidents, copilot, kb, documents, connectors, activity_ws, analytics).",
+    "Connector secret masking is keyword-based ('secret'/'token'/'key' substring). Acceptable for demo but should use an explicit per-connector schema declaring which fields are secrets, to avoid masking benign fields like 'service_id' that contain 'key' substring.",
+    "ActivityHub.broadcast iterates clients without backpressure handling — fine for low fan-out, but consider per-client send queue + dropped-message metric for production.",
+    "extract_text() catches Exception broadly; consider distinct logging of mime/extension to surface unexpected file types vs parse failures.",
+    "WS endpoint reads `token` from query string — acceptable, but JWT in URL can leak to logs; add documentation that this token is short-lived (currently 168h which is long for query-string use)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_new_features.py (new)",
+    "/app/backend/tests/pytest.ini (new: asyncio_mode=auto)"
+  ],
+  "success_rate": {"backend": "100% (36/36)", "frontend": "100% of new feature flows tested"},
+  "test_credentials": "admin@sentinelai.io / Sentinel@2026 (seeded)",
+  "seed_data_creation": "Tests created TEST_-prefixed incidents, ephemeral copilot sessions, and uploaded TEST_sample.pdf/.docx/.xlsx + ui_test_doc.txt to the documents collection. No cleanup required for these ephemeral fixtures.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests at /app/backend/tests/{backend_test.py,test_new_features.py}. pytest.ini sets asyncio_mode=auto so the websockets tests run without explicit decorators on the loop. SSE test parses event-stream by splitting on '\\n\\n' and validates start/delta/done events plus persistence in /api/copilot/sessions/{sid}. PDF fixture uses fpdf2 (installed); DOCX uses python-docx; XLSX uses openpyxl. WebSocket URL is wss:// derived from REACT_APP_BACKEND_URL (http→ws). The frontend doc-intel button label is 'AI Summary' (not 'Summarize'). Copilot textbox is an <input>, not a <textarea> — placeholder 'Ask SentinelAI anything...'. Streaming is verified by observing growing text length + presence of a `.animate-pulse` cursor element during the stream.",
+  "rca of the issue": "No blocking issues identified. The two minor design observations (label naming + green-dot assertion) are purely test-affordance and naming-consistency nits."
+}
